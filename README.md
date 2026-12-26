@@ -266,33 +266,6 @@ cargo clippy --all-targets -- -D warnings
 cargo test --locked
 ```
 
-## Публикация релиза
-
-В репозитории настроены GitHub Actions:
-
-- `.github/workflows/ci.yml` — форматирование, Clippy, тесты, сборка release
-  и проверка `.deb` при каждом push в `main` и pull request;
-- `.github/workflows/release.yml` — при push тега вида `v1.0.0` собирает
-  `.deb`, `.pkg.tar.zst` для Arch Linux, tar.gz с бинарником и `SHA256SUMS`,
-  затем создаёт GitHub Release и прикрепляет к нему артефакты.
-
-Порядок выпуска новой версии:
-
-1. Обновите версию в `Cargo.toml`, `packaging/arch/PKGBUILD` и `CHANGELOG.md`.
-   Для Gentoo переименуйте ebuild в `packaging/gentoo/notepad-from-kliar-<версия>.ebuild`
-   и обновите в нём `CRATES` по `Cargo.lock` (при изменении зависимостей).
-2. Убедитесь, что `cargo test --locked` и `cargo clippy --all-targets -- -D warnings` проходят.
-3. Создайте и отправьте тег:
-
-```bash
-git tag v1.0.0
-git push origin main v1.0.0
-```
-
-После этого workflow `Release` автоматически опубликует пакеты в разделе
-Releases. Для локальной проверки `.deb` используйте `./packaging/build-deb.sh`,
-для Arch — `makepkg` в каталоге `packaging/arch`.
-
 ## Структура проекта
 
 ```

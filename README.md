@@ -23,6 +23,7 @@
 - Поиск и замена с учётом регистра, переход по совпадениям, счётчик найденного.
 - Отмена и повтор действий, вырезание/копирование/вставка, удаление, выделение всего текста.
 - Вставка текущих даты и времени по `F5`.
+- Прокрутка текста колесом мыши и тачпадом; горизонтальная прокрутка — `Shift` + колесо.
 - Масштабирование текста (50–300 %), перенос по словам, полноэкранный режим, строка состояния.
 - Проверка несохранённых изменений при закрытии окна.
 - Поддержка кодировок: UTF-8, UTF-8 с BOM, UTF-16 LE, UTF-16 BE, Windows-1251.
@@ -78,6 +79,72 @@ makepkg -si
 sudo pacman -Rns notepad-from-kliar
 ```
 
+### Gentoo (Portage)
+
+В репозитории есть готовый ebuild:
+`packaging/gentoo/notepad-from-kliar-1.0.0.ebuild`. Его можно установить
+через локальный overlay.
+
+1. Создайте overlay и скопируйте ebuild:
+
+```bash
+sudo mkdir -p /var/db/repos/local/{app-editors/notepad-from-kliar,profiles,metadata}
+sudo cp packaging/gentoo/notepad-from-kliar-1.0.0.ebuild \
+    /var/db/repos/local/app-editors/notepad-from-kliar/
+sudo sh -c 'echo local > /var/db/repos/local/profiles/repo_name'
+sudo sh -c 'echo "masters = gentoo" > /var/db/repos/local/metadata/layout.conf'
+```
+
+2. Подключите overlay в Portage:
+
+```bash
+sudo tee /etc/portage/repos.conf/local.conf >/dev/null <<'PORTAGE_EOF'
+[local]
+location = /var/db/repos/local
+masters = gentoo
+auto-sync = no
+PORTAGE_EOF
+```
+
+3. Разрешите тестовый keyword (ebuild помечен `~amd64` и `~arm64`):
+
+```bash
+sudo mkdir -p /etc/portage/package.accept_keywords
+echo 'app-editors/notepad-from-kliar ~amd64' | \
+    sudo tee /etc/portage/package.accept_keywords/notepad-from-kliar
+```
+
+Для `arm64` замените `~amd64` на `~arm64`.
+
+4. Создайте `Manifest` (Portage скачает исходный код и зависимости с crates.io)
+   и установите:
+
+```bash
+sudo sh -c 'cd /var/db/repos/local/app-editors/notepad-from-kliar && \
+    ebuild notepad-from-kliar-1.0.0.ebuild manifest'
+sudo emerge --ask app-editors/notepad-from-kliar
+```
+
+Ebuild собирает release-бинарник и устанавливает его в `/usr/bin`, иконки,
+`.desktop`, лицензию, документацию и сервисное меню KDE. Зависимости:
+`>=gui-libs/gtk-4.10:4`, `x11-misc/xdg-utils`,
+`x11-themes/hicolor-icon-theme`; для сборки — Rust 1.92+
+(`dev-lang/rust`) и `virtual/pkgconfig`. Удаление:
+
+```bash
+sudo emerge --unmerge app-editors/notepad-from-kliar
+```
+
+Если overlay не нужен, установите зависимости и соберите приложение
+пользовательской установкой:
+
+```bash
+sudo emerge --ask dev-lang/rust gui-libs/gtk:4 x11-misc/xdg-utils virtual/pkgconfig
+git clone https://github.com/Kliar-creator/NotepadFromKliar.git
+cd NotepadFromKliar
+./install.sh
+```
+
 ### Установка без root (текущий пользователь)
 
 Если не хочется использовать системный пакетный менеджер, можно установить
@@ -115,7 +182,8 @@ sudo pacman -Rns notepad-from-kliar
 `text/x-log`, `text/x-nfo`, `text/x-rst`, `text/vtt`, `application/x-subrip`,
 `application/json`, `application/xml`, `application/yaml`, `application/toml`.
 
-Системные пакеты APT и pacman не меняют обработчики по умолчанию принудительно.
+Системные пакеты APT, pacman и ebuild Gentoo не меняют обработчики
+по умолчанию принудительно (это делает только `./install.sh`).
 Чтобы назначить их вручную, выберите Notepad from Kliar в диалоге
 «Открыть с помощью» или выполните, например:
 
@@ -154,6 +222,7 @@ kbuildsycoca6 --noincremental
 | Заменить… | `Ctrl+H` |
 | Найти далее | `F3` (в панели поиска `Shift+F3` — назад) |
 | Вставить дату и время | `F5` |
+| Прокрутка текста | колесо мыши / тачпад; горизонтально — `Shift` + колесо |
 | Увеличить / уменьшить масштаб | `Ctrl++` / `Ctrl+-`, а также `Ctrl` + колесо мыши |
 | Обычный масштаб | `Ctrl+0` |
 | Полноэкранный режим | `F11` |
@@ -180,7 +249,8 @@ kbuildsycoca6 --noincremental
 
 - Rust 1.92+ и Cargo;
 - библиотеки разработки GTK 4 (не ниже 4.10): `gtk4-devel` в Fedora/openSUSE,
-  `gtk4` в Arch Linux, `libgtk-4-dev` в Debian/Ubuntu;
+  `gtk4` в Arch Linux, `libgtk-4-dev` в Debian/Ubuntu, `gui-libs/gtk:4`
+  в Gentoo Linux;
 - для интеграции с рабочим столом: `xdg-utils`, `desktop-file-utils`, `kbuildsycoca6` (KDE).
 
 ```bash
@@ -209,6 +279,8 @@ cargo test --locked
 Порядок выпуска новой версии:
 
 1. Обновите версию в `Cargo.toml`, `packaging/arch/PKGBUILD` и `CHANGELOG.md`.
+   Для Gentoo переименуйте ebuild в `packaging/gentoo/notepad-from-kliar-<версия>.ebuild`
+   и обновите в нём `CRATES` по `Cargo.lock` (при изменении зависимостей).
 2. Убедитесь, что `cargo test --locked` и `cargo clippy --all-targets -- -D warnings` проходят.
 3. Создайте и отправьте тег:
 
@@ -235,6 +307,7 @@ assets/        — шаблоны .desktop, сервисное меню KDE и �
 packaging/
   build-deb.sh — сборка .deb для APT
   arch/PKGBUILD — пакет для Arch Linux (pacman/makepkg)
+  gentoo/notepad-from-kliar-1.0.0.ebuild — ebuild для Gentoo (Portage)
 .github/workflows/ — CI и автоматическая публикация релизов
 install.sh     — установка для текущего пользователя
 uninstall.sh   — удаление пользовательской установки

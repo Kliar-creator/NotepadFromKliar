@@ -75,6 +75,7 @@ pub struct WindowState {
 
     buffer: gtk::TextBuffer,
     text_view: gtk::TextView,
+    scrolled: gtk::ScrolledWindow,
     editor_primary_guard: PrimarySelectionGuard,
     title_label: gtk::Label,
 
@@ -108,6 +109,25 @@ pub struct WindowState {
     /// Подавляет автоматический пересчёт статуса поиска при массовой замене,
     /// чтобы оставить надпись «Заменено: N».
     suppress_find_refresh: Cell<bool>,
+}
+
+/// Новое значение прокрутки после одного события колеса/тачпада.
+/// Для колеса шаг зависит от размера видимой области, для тачпада
+/// используется множитель гладкой прокрутки GTK.
+fn scroll_target_value(
+    current: f64,
+    lower: f64,
+    upper: f64,
+    page_size: f64,
+    delta: f64,
+    unit: gdk::ScrollUnit,
+) -> f64 {
+    let step = match unit {
+        gdk::ScrollUnit::Wheel => page_size.powf(2.0 / 3.0).max(24.0),
+        _ => 2.5,
+    };
+    let max_value = (upper - page_size).max(lower);
+    (current + delta * step).clamp(lower, max_value)
 }
 
 /// Создаёт окно блокнота. Если передан `initial`, открывает этот файл
@@ -301,6 +321,7 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
         window: glib::WeakRef::new(),
         buffer,
         text_view,
+        scrolled,
         editor_primary_guard,
         title_label,
         status_wrap,
@@ -787,33 +808,59 @@ fn connect_signals(state: &Rc<WindowState>, window: &gtk::ApplicationWindow) {
         });
     }
 
-    // Ctrl + колесо мыши над текстом — масштабирование.
+    // Прокрутка текста колесом мыши и тачпадом, Ctrl + колесо — масштабирование.
+    // Обрабатываем прокрутку явно через adjustment, чтобы колесо и тачпад
+    // работали одинаково в X11 и Wayland независимо от цепочки событий GTK.
     {
-        let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::VERTICAL);
+        let scroll = gtk::EventControllerScroll::new(gtk::EventControllerScrollFlags::BOTH_AXES);
         scroll.set_propagation_phase(gtk::PropagationPhase::Capture);
         let weak = Rc::downgrade(state);
         let accumulator = Rc::new(Cell::new(0.0_f64));
-        scroll.connect_scroll(move |controller, _dx, dy| {
+        scroll.connect_scroll(move |controller, dx, dy| {
             let Some(st) = weak.upgrade() else {
                 return glib::Propagation::Proceed;
             };
-            if !controller
-                .current_event_state()
-                .contains(gdk::ModifierType::CONTROL_MASK)
-            {
-                return glib::Propagation::Proceed;
+            let modifiers = controller.current_event_state();
+            if modifiers.contains(gdk::ModifierType::CONTROL_MASK) {
+                if dy == 0.0 {
+                    return glib::Propagation::Stop;
+                }
+                let total = accumulator.get() + dy;
+                if total <= -0.5 {
+                    accumulator.set(0.0);
+                    st.set_zoom(st.zoom.get() + ZOOM_STEP);
+                } else if total >= 0.5 {
+                    accumulator.set(0.0);
+                    st.set_zoom(st.zoom.get() - ZOOM_STEP);
+                } else {
+                    accumulator.set(total);
+                }
+                return glib::Propagation::Stop;
             }
 
-            let total = accumulator.get() + dy;
-            if total <= -0.5 {
-                accumulator.set(0.0);
-                st.set_zoom(st.zoom.get() + ZOOM_STEP);
-            } else if total >= 0.5 {
-                accumulator.set(0.0);
-                st.set_zoom(st.zoom.get() - ZOOM_STEP);
+            accumulator.set(0.0);
+            let (dx, dy) = if modifiers.contains(gdk::ModifierType::SHIFT_MASK) {
+                (dy, dx)
             } else {
-                accumulator.set(total);
-            }
+                (dx, dy)
+            };
+            let unit = controller.unit();
+            let scroll_axis = |adjustment: &gtk::Adjustment, delta: f64| {
+                if delta == 0.0 {
+                    return;
+                }
+                let value = scroll_target_value(
+                    adjustment.value(),
+                    adjustment.lower(),
+                    adjustment.upper(),
+                    adjustment.page_size(),
+                    delta,
+                    unit,
+                );
+                adjustment.set_value(value);
+            };
+            scroll_axis(&st.scrolled.hadjustment(), dx);
+            scroll_axis(&st.scrolled.vadjustment(), dy);
             glib::Propagation::Stop
         });
         state.text_view.add_controller(scroll);
@@ -1676,4 +1723,29 @@ fn show_error(window: &gtk::ApplicationWindow, message: &str, detail: &str) {
         .cancel_button(0)
         .build();
     dialog.choose(Some(window), None::<&gio::Cancellable>, |_| {});
+}
+
+#[cfg(test)]
+mod tests {
+    use super::scroll_target_value;
+    use gtk::gdk;
+
+    #[test]
+    fn wheel_scroll_uses_page_step_and_clamps() {
+        let step = 600.0_f64.powf(2.0 / 3.0);
+        let down = scroll_target_value(0.0, 0.0, 1000.0, 600.0, 1.0, gdk::ScrollUnit::Wheel);
+        assert!((down - step).abs() < 1e-9);
+
+        let top = scroll_target_value(10.0, 0.0, 1000.0, 600.0, -1.0, gdk::ScrollUnit::Wheel);
+        assert_eq!(top, 0.0);
+
+        let bottom = scroll_target_value(390.0, 0.0, 1000.0, 600.0, 5.0, gdk::ScrollUnit::Wheel);
+        assert_eq!(bottom, 400.0);
+    }
+
+    #[test]
+    fn touchpad_scroll_uses_smooth_factor() {
+        let value = scroll_target_value(20.0, 0.0, 1000.0, 600.0, 2.0, gdk::ScrollUnit::Surface);
+        assert_eq!(value, 25.0);
+    }
 }

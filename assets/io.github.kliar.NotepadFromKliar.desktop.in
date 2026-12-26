@@ -1,0 +1,17 @@
+[Desktop Entry]
+Type=Application
+Version=1.0
+Name=Notepad from Kliar
+Name[ru]=Notepad from Kliar
+GenericName=Text Editor
+GenericName[ru]=Текстовый редактор
+Comment=Simple text editor in the spirit of Windows Notepad
+Comment[ru]=Простой текстовый редактор в духе Windows Notepad
+Exec="@BIN@" %F
+Icon=io.github.kliar.NotepadFromKliar
+Terminal=false
+Categories=GTK;Utility;TextEditor;
+Keywords=notepad;text;editor;блокнот;текст;редактор;заметки;
+StartupNotify=true
+StartupWMClass=notepad-from-kliar
+MimeType=text/plain;text/markdown;text/csv;text/tab-separated-values;text/x-log;text/x-nfo;text/x-rst;text/x-tex;text/vtt;application/x-subrip;application/json;application/xml;application/yaml;application/toml;application/sql;text/html;text/css;text/javascript;application/typescript;text/x-python;text/rust;text/x-csrc;text/x-chdr;text/x-c++src;text/x-c++hdr;text/x-java;text/x-shellscript;text/x-patch;text/x-go;application/x-php;application/x-bat;application/x-powershell;

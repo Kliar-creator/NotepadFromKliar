@@ -1,0 +1,93 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: write
+
+jobs:
+  build-deb:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtk-4-dev desktop-file-utils dpkg
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Verify tag matches Cargo.toml version
+        run: |
+          VERSION="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)"
+          test "v${VERSION}" = "${GITHUB_REF_NAME}"
+
+      - name: Build binary, tarball and .deb package
+        run: |
+          cargo build --release --locked
+          ./packaging/build-deb.sh
+          VERSION="$(sed -n 's/^version[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' Cargo.toml | head -n 1)"
+          mkdir -p dist/stage
+          install -m 0755 target/release/notepad-from-kliar dist/stage/
+          cp README.md LICENSE dist/stage/
+          tar -C dist/stage -czf "dist/notepad-from-kliar-${VERSION}-linux-x86_64.tar.gz" .
+          rm -rf dist/stage
+
+      - name: Upload Debian package and tarball
+        uses: actions/upload-artifact@v4
+        with:
+          name: deb-and-tarball
+          path: |
+            dist/*.deb
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  build-arch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build Arch Linux package in container
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/src" -w /src archlinux:base-devel bash -euc '
+            pacman -Syu --noconfirm --needed git rust gtk4 hicolor-icon-theme desktop-file-utils
+            id builder >/dev/null 2>&1 || useradd -m builder
+            rm -rf /home/builder/package
+            mkdir -p /home/builder/package
+            cp /src/packaging/arch/PKGBUILD /home/builder/package/
+            chown -R builder:builder /home/builder/package
+            su - builder -c "cd ~/package && makepkg --noconfirm"
+            mkdir -p /src/dist/arch
+            cp /home/builder/package/notepad-from-kliar-[0-9]*.pkg.tar.zst /src/dist/arch/
+            chown -R "$(stat -c %u:%g /src)" /src/dist
+          '
+
+      - name: Upload Arch package
+        uses: actions/upload-artifact@v4
+        with:
+          name: arch-package
+          path: dist/arch/*.pkg.tar.zst
+          if-no-files-found: error
+
+  release:
+    needs: [build-deb, build-arch]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Download build artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: artifacts/*
+          generate_release_notes: true
+          fail_on_unmatched_files: true

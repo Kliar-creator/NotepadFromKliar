@@ -85,9 +85,15 @@ jobs:
           path: artifacts
           merge-multiple: true
 
+      - name: Generate SHA256SUMS
+        run: |
+          cd artifacts
+          sha256sum * > SHA256SUMS
+
       - name: Publish GitHub Release
         uses: softprops/action-gh-release@v2
         with:
+          name: "Notepad from Kliar ${{ github.ref_name }}"
           files: artifacts/*
           generate_release_notes: true
           fail_on_unmatched_files: true

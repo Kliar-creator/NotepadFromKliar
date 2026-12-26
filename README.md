@@ -273,8 +273,8 @@ cargo test --locked
 - `.github/workflows/ci.yml` — форматирование, Clippy, тесты, сборка release
   и проверка `.deb` при каждом push в `main` и pull request;
 - `.github/workflows/release.yml` — при push тега вида `v1.0.0` собирает
-  `.deb`, `.pkg.tar.zst` для Arch Linux и tar.gz с бинарником, затем создаёт
-  GitHub Release и прикрепляет к нему артефакты.
+  `.deb`, `.pkg.tar.zst` для Arch Linux, tar.gz с бинарником и `SHA256SUMS`,
+  затем создаёт GitHub Release и прикрепляет к нему артефакты.
 
 Порядок выпуска новой версии:
 

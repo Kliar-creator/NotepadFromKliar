@@ -1,7 +1,7 @@
 # Maintainer: Kliar-creator <284760659+Kliar-creator@users.noreply.github.com>
 pkgname=notepad-from-kliar
 _pkgname=NotepadFromKliar
-pkgver=1.0.0
+pkgver=1.1.0
 pkgrel=1
 pkgdesc="Простой текстовый редактор для Linux в духе Windows Notepad (GTK 4)"
 arch=('x86_64' 'aarch64')

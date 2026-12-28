@@ -45,7 +45,7 @@
 Скачать и установить пакет можно командами:
 
 ```bash
-TAG=v1.0.0
+TAG=v1.1.0
 VERSION=${TAG#v}
 curl -fLO "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar_${VERSION}_amd64.deb"
 sudo apt install "./notepad-from-kliar_${VERSION}_amd64.deb"
@@ -74,7 +74,7 @@ sudo apt install ./dist/notepad-from-kliar_*.deb
 Скачать и установить его можно командами:
 
 ```bash
-TAG=v1.0.0
+TAG=v1.1.0
 VERSION=${TAG#v}
 curl -fLO "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar-${VERSION}-1-x86_64.pkg.tar.zst"
 sudo pacman -U "./notepad-from-kliar-${VERSION}-1-x86_64.pkg.tar.zst"
@@ -97,13 +97,13 @@ sudo pacman -Rns notepad-from-kliar
 ### Gentoo (Portage)
 
 В репозитории есть готовый ebuild:
-`packaging/gentoo/notepad-from-kliar-1.0.0.ebuild`. Его можно установить
+`packaging/gentoo/notepad-from-kliar-1.1.0.ebuild`. Его можно установить
 через локальный overlay.
 
 1. Создайте overlay и скачайте в него ebuild:
 
 ```bash
-TAG=v1.0.0
+TAG=v1.1.0
 VERSION=${TAG#v}
 sudo mkdir -p /var/db/repos/local/{app-editors/notepad-from-kliar,profiles,metadata}
 sudo curl -fL -o \
@@ -137,7 +137,7 @@ echo "app-editors/notepad-from-kliar ~${ARCH}" | \
    и установите:
 
 ```bash
-TAG=v1.0.0
+TAG=v1.1.0
 VERSION=${TAG#v}
 sudo sh -c "cd /var/db/repos/local/app-editors/notepad-from-kliar && \
     ebuild notepad-from-kliar-${VERSION}.ebuild manifest"
@@ -170,7 +170,7 @@ cd NotepadFromKliar
 Скачать и установить пакет через локальный репозиторий можно командами:
 
 ```bash
-TAG=v1.0.0
+TAG=v1.1.0
 VERSION=${TAG#v}
 ARCH=x86_64
 mkdir -p "$HOME/xbps-local"
@@ -320,6 +320,23 @@ kbuildsycoca6 --noincremental
 **Формат → Концы строк**. Внутри редактора текст всегда хранится в UTF-8
 с переводами строк `\n`.
 
+## Подсветка синтаксиса
+
+Язык определяется автоматически по расширению или имени файла; для нового
+файла — по расширению, указанному при сохранении. Текущий язык отображается
+в строке состояния. Поддерживаются:
+
+- код: Rust, C, C++, Python, JavaScript, TypeScript, Go, Java, PHP, SQL,
+  Shell, Batch, PowerShell;
+- разметка и стили: HTML, XML/SVG, CSS/SCSS/LESS, Markdown, reStructuredText,
+  TeX;
+- конфигурации: JSON, TOML, YAML, INI/CFG/CONF/desktop/properties, Makefile.
+
+Подсветка обновляется по мере ввода и не попадает в историю отмены.
+Отключить её можно в меню **Вид → Подсветка синтаксиса**. Файлы размером
+больше 2 МБ не подсвечиваются, чтобы редактор оставался отзывчивым.
+Цвета подбираются под светлую или тёмную тему.
+
 ## Сборка из исходников
 
 Требования:
@@ -359,7 +376,7 @@ packaging/
   build-deb.sh — сборка .deb для APT
   build-xbps.sh — сборка .xbps для Void Linux (XBPS)
   arch/PKGBUILD — пакет для Arch Linux (pacman/makepkg)
-  gentoo/notepad-from-kliar-1.0.0.ebuild — ebuild для Gentoo (Portage)
+  gentoo/notepad-from-kliar-1.1.0.ebuild — ebuild для Gentoo (Portage)
   void/template — шаблон для xbps-src (Void Linux)
 .github/workflows/ — CI и автоматическая публикация релизов
 install.sh     — установка для текущего пользователя

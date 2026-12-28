@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: read
+  pages: read
 
 jobs:
   wait:
@@ -15,12 +16,14 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - name: Wait for GitHub Pages deployment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           EXPECTED="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/gh-pages | cut -f1)"
           echo "gh-pages commit: $EXPECTED"
           for i in $(seq 1 30); do
-            INFO="$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages/builds/latest" || true)"
+            INFO="$(gh api "repos/${GITHUB_REPOSITORY}/pages/builds/latest" 2>/dev/null || true)"
             STATUS="$(printf '%s' "$INFO" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)"
             COMMIT="$(printf '%s' "$INFO" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit") or "")' 2>/dev/null || true)"
             echo "attempt $i: status=$STATUS commit=$COMMIT"

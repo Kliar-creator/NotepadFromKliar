@@ -20,6 +20,7 @@
 - Установка для текущего пользователя (`install.sh` / `uninstall.sh`).
 - Сборка пакетов `.deb` для APT, `PKGBUILD` для pacman, ebuild для Gentoo (Portage)
   и `.xbps`/шаблон `xbps-src` для Void Linux.
-- CI и автоматическая сборка релизов в GitHub Actions.
+- CI и автоматическая сборка релизов в GitHub Actions с инструкцией по установке
+  в описании релиза.
 
 [1.0.0]: https://github.com/Kliar-creator/NotepadFromKliar/releases/tag/v1.0.0

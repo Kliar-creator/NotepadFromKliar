@@ -117,6 +117,77 @@ jobs:
         uses: softprops/action-gh-release@v3
         with:
           name: "Notepad from Kliar ${{ github.ref_name }}"
+          body: |
+            ## Установка
+
+            Все команды ниже можно скопировать и выполнить в терминале целиком.
+
+            ### Debian / Ubuntu (APT)
+
+            ```bash
+            TAG=${{ github.ref_name }}
+            VERSION=${TAG#v}
+            curl -fLO "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar_${VERSION}_amd64.deb"
+            sudo apt install "./notepad-from-kliar_${VERSION}_amd64.deb"
+            ```
+
+            ### Arch Linux (pacman)
+
+            ```bash
+            TAG=${{ github.ref_name }}
+            VERSION=${TAG#v}
+            curl -fLO "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar-${VERSION}-1-x86_64.pkg.tar.zst"
+            sudo pacman -U "./notepad-from-kliar-${VERSION}-1-x86_64.pkg.tar.zst"
+            ```
+
+            ### Void Linux (XBPS)
+
+            ```bash
+            TAG=${{ github.ref_name }}
+            VERSION=${TAG#v}
+            ARCH=x86_64
+            mkdir -p "$HOME/xbps-local"
+            curl -fL -o "$HOME/xbps-local/notepad-from-kliar-${VERSION}_1.${ARCH}.xbps" \
+                "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar-${VERSION}_1.${ARCH}.xbps"
+            xbps-rindex -a "$HOME/xbps-local/notepad-from-kliar-${VERSION}_1.${ARCH}.xbps"
+            sudo xbps-install -R "$HOME/xbps-local" notepad-from-kliar
+            ```
+
+            ### Gentoo (Portage)
+
+            ```bash
+            TAG=${{ github.ref_name }}
+            VERSION=${TAG#v}
+            sudo mkdir -p /var/db/repos/local/{app-editors/notepad-from-kliar,profiles,metadata}
+            sudo curl -fL -o \
+                "/var/db/repos/local/app-editors/notepad-from-kliar/notepad-from-kliar-${VERSION}.ebuild" \
+                "https://raw.githubusercontent.com/Kliar-creator/NotepadFromKliar/${TAG}/packaging/gentoo/notepad-from-kliar-${VERSION}.ebuild"
+            sudo sh -c 'echo local > /var/db/repos/local/profiles/repo_name'
+            sudo sh -c 'echo "masters = gentoo" > /var/db/repos/local/metadata/layout.conf'
+            sudo tee /etc/portage/repos.conf/local.conf >/dev/null <<'PORTAGE_EOF'
+            [local]
+            location = /var/db/repos/local
+            masters = gentoo
+            auto-sync = no
+            PORTAGE_EOF
+            sudo mkdir -p /etc/portage/package.accept_keywords
+            ARCH="$(portageq envvar ARCH)"
+            echo "app-editors/notepad-from-kliar ~${ARCH}" | \
+                sudo tee /etc/portage/package.accept_keywords/notepad-from-kliar >/dev/null
+            sudo sh -c "cd /var/db/repos/local/app-editors/notepad-from-kliar && \
+                ebuild notepad-from-kliar-${VERSION}.ebuild manifest"
+            sudo emerge --ask app-editors/notepad-from-kliar
+            ```
+
+            ### Универсальный архив (Linux x86_64)
+
+            ```bash
+            TAG=${{ github.ref_name }}
+            VERSION=${TAG#v}
+            mkdir -p notepad-from-kliar
+            curl -fL "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar-${VERSION}-linux-x86_64.tar.gz" | tar -xz -C notepad-from-kliar
+            ./notepad-from-kliar/notepad-from-kliar
+            ```
           files: artifacts/*
           generate_release_notes: true
           fail_on_unmatched_files: true

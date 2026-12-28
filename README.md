@@ -36,10 +36,13 @@
 
 Готовый `.deb`-пакет прикрепляется к каждому
 [релизу на GitHub](https://github.com/Kliar-creator/NotepadFromKliar/releases/latest).
-Скачайте файл `notepad-from-kliar_<версия>_amd64.deb` и установите его через APT:
+Скачать и установить пакет можно командами:
 
 ```bash
-sudo apt install ./notepad-from-kliar_1.0.0_amd64.deb
+TAG=v1.0.0
+VERSION=${TAG#v}
+curl -fLO "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar_${VERSION}_amd64.deb"
+sudo apt install "./notepad-from-kliar_${VERSION}_amd64.deb"
 ```
 
 APT сам установит зависимость `libgtk-4-1` (нужна версия 4.10 или новее —
@@ -52,6 +55,8 @@ sudo apt remove notepad-from-kliar
 Собрать пакет самостоятельно:
 
 ```bash
+git clone https://github.com/Kliar-creator/NotepadFromKliar.git
+cd NotepadFromKliar
 sudo apt install dpkg-dev desktop-file-utils libgtk-4-dev
 ./packaging/build-deb.sh
 sudo apt install ./dist/notepad-from-kliar_*.deb
@@ -59,10 +64,14 @@ sudo apt install ./dist/notepad-from-kliar_*.deb
 
 ### pacman (Arch Linux)
 
-Готовый пакет `.pkg.tar.zst` также прикрепляется к релизу на GitHub:
+Готовый пакет `.pkg.tar.zst` также прикрепляется к релизу на GitHub.
+Скачать и установить его можно командами:
 
 ```bash
-sudo pacman -U ./notepad-from-kliar-1.0.0-1-x86_64.pkg.tar.zst
+TAG=v1.0.0
+VERSION=${TAG#v}
+curl -fLO "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar-${VERSION}-1-x86_64.pkg.tar.zst"
+sudo pacman -U "./notepad-from-kliar-${VERSION}-1-x86_64.pkg.tar.zst"
 ```
 
 Или установите из `PKGBUILD` (потребуется `base-devel` и `git`):
@@ -85,12 +94,15 @@ sudo pacman -Rns notepad-from-kliar
 `packaging/gentoo/notepad-from-kliar-1.0.0.ebuild`. Его можно установить
 через локальный overlay.
 
-1. Создайте overlay и скопируйте ebuild:
+1. Создайте overlay и скачайте в него ebuild:
 
 ```bash
+TAG=v1.0.0
+VERSION=${TAG#v}
 sudo mkdir -p /var/db/repos/local/{app-editors/notepad-from-kliar,profiles,metadata}
-sudo cp packaging/gentoo/notepad-from-kliar-1.0.0.ebuild \
-    /var/db/repos/local/app-editors/notepad-from-kliar/
+sudo curl -fL -o \
+    "/var/db/repos/local/app-editors/notepad-from-kliar/notepad-from-kliar-${VERSION}.ebuild" \
+    "https://raw.githubusercontent.com/Kliar-creator/NotepadFromKliar/${TAG}/packaging/gentoo/notepad-from-kliar-${VERSION}.ebuild"
 sudo sh -c 'echo local > /var/db/repos/local/profiles/repo_name'
 sudo sh -c 'echo "masters = gentoo" > /var/db/repos/local/metadata/layout.conf'
 ```
@@ -106,22 +118,23 @@ auto-sync = no
 PORTAGE_EOF
 ```
 
-3. Разрешите тестовый keyword (ebuild помечен `~amd64` и `~arm64`):
+3. Разрешите тестовый keyword для архитектуры системы:
 
 ```bash
 sudo mkdir -p /etc/portage/package.accept_keywords
-echo 'app-editors/notepad-from-kliar ~amd64' | \
-    sudo tee /etc/portage/package.accept_keywords/notepad-from-kliar
+ARCH="$(portageq envvar ARCH)"
+echo "app-editors/notepad-from-kliar ~${ARCH}" | \
+    sudo tee /etc/portage/package.accept_keywords/notepad-from-kliar >/dev/null
 ```
-
-Для `arm64` замените `~amd64` на `~arm64`.
 
 4. Создайте `Manifest` (Portage скачает исходный код и зависимости с crates.io)
    и установите:
 
 ```bash
-sudo sh -c 'cd /var/db/repos/local/app-editors/notepad-from-kliar && \
-    ebuild notepad-from-kliar-1.0.0.ebuild manifest'
+TAG=v1.0.0
+VERSION=${TAG#v}
+sudo sh -c "cd /var/db/repos/local/app-editors/notepad-from-kliar && \
+    ebuild notepad-from-kliar-${VERSION}.ebuild manifest"
 sudo emerge --ask app-editors/notepad-from-kliar
 ```
 
@@ -147,16 +160,18 @@ cd NotepadFromKliar
 
 ### XBPS (Void Linux)
 
-Готовый пакет `.xbps` прикрепляется к каждому релизу на GitHub. Скачайте
-файл вида `notepad-from-kliar-<версия>_<ревизия>.<архитектура>.xbps`
-(например, `notepad-from-kliar-1.0.0_1.x86_64.xbps`) и установите его
-через локальный репозиторий:
+Готовый пакет `.xbps` прикрепляется к каждому релизу на GitHub.
+Скачать и установить пакет через локальный репозиторий можно командами:
 
 ```bash
-mkdir -p ~/xbps-local
-mv notepad-from-kliar-*.xbps ~/xbps-local/
-xbps-rindex -a ~/xbps-local/*.xbps
-sudo xbps-install -R ~/xbps-local notepad-from-kliar
+TAG=v1.0.0
+VERSION=${TAG#v}
+ARCH=x86_64
+mkdir -p "$HOME/xbps-local"
+curl -fL -o "$HOME/xbps-local/notepad-from-kliar-${VERSION}_1.${ARCH}.xbps" \
+    "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar-${VERSION}_1.${ARCH}.xbps"
+xbps-rindex -a "$HOME/xbps-local/notepad-from-kliar-${VERSION}_1.${ARCH}.xbps"
+sudo xbps-install -R "$HOME/xbps-local" notepad-from-kliar
 ```
 
 `xbps-install` сам установит зависимости `gtk4` (нужна версия 4.10 или
@@ -179,15 +194,25 @@ cp ../NotepadFromKliar/packaging/void/template srcpkgs/notepad-from-kliar/templa
 sudo xbps-install --repository=hostdir/binpkgs notepad-from-kliar
 ```
 
-Для сборки пакета без `xbps-src` установите зависимости:
+Для сборки пакета без `xbps-src` склонируйте репозиторий и установите
+зависимости:
 
 ```bash
+git clone https://github.com/Kliar-creator/NotepadFromKliar.git
+cd NotepadFromKliar
 sudo xbps-install -S rust cargo gtk4-devel pkg-config desktop-file-utils
 ./packaging/build-xbps.sh
 ```
 
 Скрипт соберёт `.xbps` в каталоге `dist/`; установите его через локальный
-репозиторий, как показано выше.
+репозиторий:
+
+```bash
+mkdir -p "$HOME/xbps-local"
+cp dist/notepad-from-kliar-*.xbps "$HOME/xbps-local/"
+xbps-rindex -a "$HOME/xbps-local"/notepad-from-kliar-*.xbps
+sudo xbps-install -R "$HOME/xbps-local" notepad-from-kliar
+```
 
 ### Установка без root (текущий пользователь)
 
@@ -195,6 +220,8 @@ sudo xbps-install -S rust cargo gtk4-devel pkg-config desktop-file-utils
 приложение в домашний каталог:
 
 ```bash
+git clone https://github.com/Kliar-creator/NotepadFromKliar.git
+cd NotepadFromKliar
 ./install.sh
 ```
 

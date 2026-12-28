@@ -145,6 +145,50 @@ cd NotepadFromKliar
 ./install.sh
 ```
 
+### XBPS (Void Linux)
+
+Готовый пакет `.xbps` прикрепляется к каждому релизу на GitHub. Скачайте
+файл вида `notepad-from-kliar-<версия>_<ревизия>.<архитектура>.xbps`
+(например, `notepad-from-kliar-1.0.0_1.x86_64.xbps`) и установите его
+через локальный репозиторий:
+
+```bash
+mkdir -p ~/xbps-local
+mv notepad-from-kliar-*.xbps ~/xbps-local/
+xbps-rindex -a ~/xbps-local/*.xbps
+sudo xbps-install -R ~/xbps-local notepad-from-kliar
+```
+
+`xbps-install` сам установит зависимости `gtk4` (нужна версия 4.10 или
+новее), `hicolor-icon-theme` и `desktop-file-utils`. Удаление:
+
+```bash
+sudo xbps-remove notepad-from-kliar
+```
+
+Или соберите и установите через шаблон `xbps-src`:
+
+```bash
+git clone https://github.com/Kliar-creator/NotepadFromKliar.git
+git clone https://github.com/void-linux/void-packages.git
+cd void-packages
+./bootstrap.sh
+mkdir -p srcpkgs/notepad-from-kliar
+cp ../NotepadFromKliar/packaging/void/template srcpkgs/notepad-from-kliar/template
+./xbps-src pkg notepad-from-kliar
+sudo xbps-install --repository=hostdir/binpkgs notepad-from-kliar
+```
+
+Для сборки пакета без `xbps-src` установите зависимости:
+
+```bash
+sudo xbps-install -S rust cargo gtk4-devel pkg-config desktop-file-utils
+./packaging/build-xbps.sh
+```
+
+Скрипт соберёт `.xbps` в каталоге `dist/`; установите его через локальный
+репозиторий, как показано выше.
+
 ### Установка без root (текущий пользователь)
 
 Если не хочется использовать системный пакетный менеджер, можно установить
@@ -182,8 +226,8 @@ cd NotepadFromKliar
 `text/x-log`, `text/x-nfo`, `text/x-rst`, `text/vtt`, `application/x-subrip`,
 `application/json`, `application/xml`, `application/yaml`, `application/toml`.
 
-Системные пакеты APT, pacman и ebuild Gentoo не меняют обработчики
-по умолчанию принудительно (это делает только `./install.sh`).
+Системные пакеты APT, pacman, ebuild Gentoo и XBPS Void не меняют
+обработчики по умолчанию принудительно (это делает только `./install.sh`).
 Чтобы назначить их вручную, выберите Notepad from Kliar в диалоге
 «Открыть с помощью» или выполните, например:
 
@@ -248,9 +292,9 @@ kbuildsycoca6 --noincremental
 Требования:
 
 - Rust 1.92+ и Cargo;
-- библиотеки разработки GTK 4 (не ниже 4.10): `gtk4-devel` в Fedora/openSUSE,
-  `gtk4` в Arch Linux, `libgtk-4-dev` в Debian/Ubuntu, `gui-libs/gtk:4`
-  в Gentoo Linux;
+- библиотеки разработки GTK 4 (не ниже 4.10): `gtk4-devel` в Fedora/openSUSE
+  и Void Linux, `gtk4` в Arch Linux, `libgtk-4-dev` в Debian/Ubuntu,
+  `gui-libs/gtk:4` в Gentoo Linux;
 - для интеграции с рабочим столом: `xdg-utils`, `desktop-file-utils`, `kbuildsycoca6` (KDE).
 
 ```bash
@@ -279,8 +323,10 @@ src/
 assets/        — шаблоны .desktop, сервисное меню KDE и иконки (PNG 16–512 px)
 packaging/
   build-deb.sh — сборка .deb для APT
+  build-xbps.sh — сборка .xbps для Void Linux (XBPS)
   arch/PKGBUILD — пакет для Arch Linux (pacman/makepkg)
   gentoo/notepad-from-kliar-1.0.0.ebuild — ebuild для Gentoo (Portage)
+  void/template — шаблон для xbps-src (Void Linux)
 .github/workflows/ — CI и автоматическая публикация релизов
 install.sh     — установка для текущего пользователя
 uninstall.sh   — удаление пользовательской установки

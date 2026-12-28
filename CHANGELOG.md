@@ -18,7 +18,8 @@
 - Проверка несохранённых изменений при закрытии и ограничение размера файла 64 МБ.
 - Интеграция с рабочим столом: ярлык, иконки 16–512 px, меню KDE Dolphin и ассоциации файлов.
 - Установка для текущего пользователя (`install.sh` / `uninstall.sh`).
-- Сборка пакетов `.deb` для APT, `PKGBUILD` для pacman и ebuild для Gentoo (Portage).
+- Сборка пакетов `.deb` для APT, `PKGBUILD` для pacman, ebuild для Gentoo (Portage)
+  и `.xbps`/шаблон `xbps-src` для Void Linux.
 - CI и автоматическая сборка релизов в GitHub Actions.
 
 [1.0.0]: https://github.com/Kliar-creator/NotepadFromKliar/releases/tag/v1.0.0

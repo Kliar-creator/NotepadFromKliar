@@ -1,0 +1,40 @@
+# Template file for 'notepad-from-kliar'
+pkgname=notepad-from-kliar
+version=1.0.0
+revision=1
+build_style=cargo
+hostmakedepends="pkg-config"
+makedepends="gtk4-devel"
+depends="gtk4>=4.10 hicolor-icon-theme desktop-file-utils"
+short_desc="Simple text editor in the spirit of Windows Notepad (GTK 4)"
+maintainer="Kliar-creator <284760659+Kliar-creator@users.noreply.github.com>"
+license="MIT"
+homepage="https://github.com/Kliar-creator/NotepadFromKliar"
+changelog="https://raw.githubusercontent.com/Kliar-creator/NotepadFromKliar/main/CHANGELOG.md"
+distfiles="https://github.com/Kliar-creator/NotepadFromKliar/archive/refs/tags/v${version}.tar.gz"
+checksum=dc1bdfae2123659dd4cf820a0abedb4f069a834a8d121d009a0205a7b23e6af7
+wrksrc="NotepadFromKliar-${version}"
+
+post_install() {
+	local app_id="io.github.kliar.NotepadFromKliar"
+	local size
+
+	vlicense LICENSE
+	vdoc README.md CHANGELOG.md
+
+	for size in 16 22 24 32 48 64 128 256 512; do
+		vinstall "assets/icons/${size}x${size}.png" 644 \
+			"usr/share/icons/hicolor/${size}x${size}/apps" "${app_id}.png"
+	done
+
+	vmkdir usr/share/applications
+	sed "s|@BIN@|/usr/bin/${pkgname}|g" "assets/${app_id}.desktop.in" \
+		> "${DESTDIR}/usr/share/applications/${app_id}.desktop"
+	chmod 0644 "${DESTDIR}/usr/share/applications/${app_id}.desktop"
+
+	vmkdir usr/share/kio/servicemenus
+	sed "s|@BIN@|/usr/bin/${pkgname}|g" \
+		"assets/open-in-notepad-from-kliar.desktop.in" \
+		> "${DESTDIR}/usr/share/kio/servicemenus/open-in-notepad-from-kliar.desktop"
+	chmod 0755 "${DESTDIR}/usr/share/kio/servicemenus/open-in-notepad-from-kliar.desktop"
+}

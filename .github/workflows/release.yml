@@ -75,8 +75,31 @@ jobs:
           path: dist/arch/*.pkg.tar.zst
           if-no-files-found: error
 
+  build-void:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build Void Linux package in container
+        run: |
+          set -euo pipefail
+          docker run --rm -v "$PWD:/src" -w /src voidlinux/voidlinux sh -euc '
+            xbps-install -Syu xbps
+            xbps-install -Syu
+            xbps-install -y base-devel bash rust cargo pkg-config gtk4-devel desktop-file-utils
+            ./packaging/build-xbps.sh
+            chown -R "$(stat -c %u:%g /src)" /src/dist
+          '
+
+      - name: Upload Void package
+        uses: actions/upload-artifact@v7
+        with:
+          name: void-package
+          path: dist/*.xbps
+          if-no-files-found: error
+
   release:
-    needs: [build-deb, build-arch]
+    needs: [build-deb, build-arch, build-void]
     runs-on: ubuntu-24.04
     steps:
       - name: Download build artifacts

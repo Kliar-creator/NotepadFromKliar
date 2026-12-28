@@ -92,7 +92,6 @@ struct DocumentMeta {
 
 struct SyntaxState {
     language: Cell<Option<Language>>,
-    enabled: Cell<bool>,
     scheduled: Cell<bool>,
 }
 
@@ -100,7 +99,6 @@ impl SyntaxState {
     fn new() -> Self {
         Self {
             language: Cell::new(None),
-            enabled: Cell::new(true),
             scheduled: Cell::new(false),
         }
     }
@@ -122,7 +120,6 @@ pub struct WindowState {
     status_wrap: gtk::Box,
     status_position: gtk::Label,
     status_chars: gtk::Label,
-    status_language: gtk::Label,
     status_zoom: gtk::Label,
     status_newline: gtk::Label,
     status_encoding: gtk::Label,
@@ -322,12 +319,6 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
     status_chars.add_css_class("nfk-status-muted");
     status_chars.set_xalign(0.0);
 
-    let status_language = gtk::Label::new(None);
-    status_language.add_css_class("nfk-status-muted");
-    status_language.set_xalign(0.0);
-    status_language.set_tooltip_text(Some("Язык подсветки синтаксиса"));
-    status_language.set_visible(false);
-
     let status_spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     status_spacer.set_hexpand(true);
 
@@ -346,7 +337,6 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
     status_bar.add_css_class("nfk-status");
     status_bar.append(&status_position);
     status_bar.append(&status_chars);
-    status_bar.append(&status_language);
     status_bar.append(&status_spacer);
     status_bar.append(&status_zoom);
     status_bar.append(&status_newline);
@@ -376,7 +366,6 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
         status_wrap,
         status_position,
         status_chars,
-        status_language,
         status_zoom,
         status_newline,
         status_encoding,
@@ -636,32 +625,6 @@ fn install_actions(state: &Rc<WindowState>, window: &gtk::ApplicationWindow) {
         });
     }
     window.add_action(&wrap_action);
-
-    // --- Подсветка синтаксиса ------------------------------------------
-    let syntax_action =
-        gio::SimpleAction::new_stateful("syntax-highlighting", None, &true.to_variant());
-    {
-        let weak = Rc::downgrade(state);
-        syntax_action.connect_change_state(move |action, value| {
-            let Some(st) = weak.upgrade() else {
-                return;
-            };
-            let enabled = value
-                .and_then(|variant| variant.get::<bool>())
-                .unwrap_or(true);
-            action.set_state(&enabled.to_variant());
-            if st.syntax.enabled.replace(enabled) == enabled {
-                return;
-            }
-            if enabled {
-                st.schedule_highlight();
-            } else {
-                syntax::clear(&st.buffer);
-            }
-            st.update_language_status();
-        });
-    }
-    window.add_action(&syntax_action);
 
     // --- Строка состояния ----------------------------------------------
     let status_action = gio::SimpleAction::new_stateful("show-status", None, &true.to_variant());
@@ -1071,21 +1034,8 @@ impl WindowState {
         self.set_action_state("line-ending", &newline.id().to_variant());
     }
 
-    fn update_language_status(&self) {
-        if self.syntax.enabled.get() {
-            if let Some(language) = self.syntax.language.get() {
-                self.status_language.set_label(language.label());
-                self.status_language
-                    .set_tooltip_text(Some(&format!("Язык подсветки: {}", language.label())));
-                self.status_language.set_visible(true);
-                return;
-            }
-        }
-        self.status_language.set_visible(false);
-    }
-
     fn schedule_highlight(self: &Rc<Self>) {
-        if !self.syntax.enabled.get() || self.syntax.language.get().is_none() {
+        if self.syntax.language.get().is_none() {
             return;
         }
         if self.syntax.scheduled.replace(true) {
@@ -1106,10 +1056,6 @@ impl WindowState {
             syntax::clear(&self.buffer);
             return;
         };
-        if !self.syntax.enabled.get() {
-            syntax::clear(&self.buffer);
-            return;
-        }
         let dark = syntax::is_dark_theme(&self.text_view);
         syntax::highlight(&self.buffer, language, dark);
     }
@@ -1117,8 +1063,7 @@ impl WindowState {
     fn set_language_for_path(self: &Rc<Self>, path: &Path) {
         let language = Language::from_path(path);
         self.syntax.language.set(language);
-        self.update_language_status();
-        if language.is_some() && self.syntax.enabled.get() {
+        if language.is_some() {
             self.schedule_highlight();
         } else {
             syntax::clear(&self.buffer);

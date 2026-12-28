@@ -120,7 +120,6 @@ fn view_menu() -> gio::Menu {
     menu.append_section(
         None,
         &section(&[
-            item("Подсветка синтаксиса", "win.syntax-highlighting"),
             item("Строка состояния", "win.show-status"),
             item("Полноэкранный режим", "win.fullscreen"),
         ]),

@@ -4,6 +4,14 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии следуют [семантическому версионированию](https://semver.org/lang/ru/).
 
+## [1.1.1] — 2026-12-29
+
+### Изменено
+
+- Интерфейс возвращён к виду версии 1.0.0: убраны пункт «Подсветка синтаксиса»
+  из меню «Вид» и название языка из строки состояния. Подсветка синтаксиса
+  при этом сохранена и включается автоматически.
+
 ## [1.1.0] — 2026-12-28
 
 ### Добавлено
@@ -11,8 +19,7 @@
 - Подсветка синтаксиса для кода и конфигурационных файлов (Rust, C/C++, Python,
   JavaScript/TypeScript, Go, Java, PHP, HTML/XML, CSS, SQL, Shell, Batch,
   PowerShell, TeX, Markdown, reStructuredText, JSON, TOML, YAML, INI/conf,
-  Makefile). Язык определяется по имени и расширению файла, отображается
-  в строке состояния; подсветка отключается в меню «Вид → Подсветка синтаксиса».
+  Makefile). Язык определяется автоматически по имени и расширению файла.
 - Расширен фильтр текстовых файлов в диалогах открытия и сохранения.
 - Добавлены подписанные репозитории пакетов APT (Debian/Ubuntu), pacman
   (Arch Linux) и XBPS (Void Linux) с установкой через штатные менеджеры пакетов.
@@ -36,5 +43,6 @@
 - CI и автоматическая сборка релизов в GitHub Actions с инструкцией по установке
   в описании релиза.
 
+[1.1.1]: https://github.com/Kliar-creator/NotepadFromKliar/releases/tag/v1.1.1
 [1.1.0]: https://github.com/Kliar-creator/NotepadFromKliar/releases/tag/v1.1.0
 [1.0.0]: https://github.com/Kliar-creator/NotepadFromKliar/releases/tag/v1.0.0

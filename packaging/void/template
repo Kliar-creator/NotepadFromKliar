@@ -12,7 +12,7 @@ license="MIT"
 homepage="https://github.com/Kliar-creator/NotepadFromKliar"
 changelog="https://raw.githubusercontent.com/Kliar-creator/NotepadFromKliar/main/CHANGELOG.md"
 distfiles="https://github.com/Kliar-creator/NotepadFromKliar/archive/refs/tags/v${version}.tar.gz"
-checksum=28b1cff44fe57e5858aa7a0b2801a5f36f221c0d526457ff2e7870311e0faabe
+checksum=98a676fb6df73bc1157b248ca958c691324b66f6aa2548800be99c6a96472e68
 wrksrc="NotepadFromKliar-${version}"
 
 post_install() {

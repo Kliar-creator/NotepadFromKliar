@@ -1,0 +1,88 @@
+name: Repository tests
+
+on:
+  workflow_run:
+    workflows: ["Repositories"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  wait:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Wait for GitHub Pages deployment
+        run: |
+          set -euo pipefail
+          EXPECTED="$(git ls-remote "https://github.com/${GITHUB_REPOSITORY}.git" refs/heads/gh-pages | cut -f1)"
+          echo "gh-pages commit: $EXPECTED"
+          for i in $(seq 1 30); do
+            INFO="$(curl -fsSL "https://api.github.com/repos/${GITHUB_REPOSITORY}/pages/builds/latest" || true)"
+            STATUS="$(printf '%s' "$INFO" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("status",""))' 2>/dev/null || true)"
+            COMMIT="$(printf '%s' "$INFO" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("commit") or "")' 2>/dev/null || true)"
+            echo "attempt $i: status=$STATUS commit=$COMMIT"
+            if [ "$STATUS" = "built" ] && [ "$COMMIT" = "$EXPECTED" ]; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "GitHub Pages не обновился вовремя" >&2
+          exit 1
+
+  apt-test:
+    needs: wait
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install from APT repository
+        run: |
+          set -euo pipefail
+          sudo install -d /etc/apt/keyrings
+          curl -fsSL https://kliar-creator.github.io/NotepadFromKliar/key.gpg | sudo tee /etc/apt/keyrings/notepad-from-kliar.gpg >/dev/null
+          echo "deb [signed-by=/etc/apt/keyrings/notepad-from-kliar.gpg] https://kliar-creator.github.io/NotepadFromKliar/apt stable main" | sudo tee /etc/apt/sources.list.d/notepad-from-kliar.list >/dev/null
+          sudo apt-get update
+          sudo apt-get install -y notepad-from-kliar
+          notepad-from-kliar --version
+          dpkg-query -W -f='${Package} ${Version} ${Status}\n' notepad-from-kliar
+          sudo apt-get remove -y notepad-from-kliar
+
+  pacman-test:
+    needs: wait
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install from pacman repository
+        run: |
+          set -euo pipefail
+          docker run --rm archlinux:base bash -euc '
+            pacman-key --init
+            pacman-key --populate archlinux
+            pacman -Syu --noconfirm --needed curl
+            curl -fsSL https://kliar-creator.github.io/NotepadFromKliar/key.gpg -o /tmp/notepad-from-kliar.gpg
+            pacman-key --add /tmp/notepad-from-kliar.gpg
+            pacman-key --lsign-key D42F337FBB2EE541DC24D83CA6814869557DE153
+            printf "\n[notepad-from-kliar]\nSigLevel = Required DatabaseOptional\nServer = https://kliar-creator.github.io/NotepadFromKliar/arch/\$arch\n" >> /etc/pacman.conf
+            pacman -Syu --noconfirm notepad-from-kliar
+            notepad-from-kliar --version
+            pacman -Q notepad-from-kliar
+            pacman -Rns --noconfirm notepad-from-kliar
+          '
+
+  xbps-test:
+    needs: wait
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Install from XBPS repository
+        run: |
+          set -euo pipefail
+          docker run --rm voidlinux/voidlinux sh -euc '
+            sed -i "s|alpha\.de\.repo\.voidlinux\.org|repo-default.voidlinux.org|g" /etc/xbps.d/*.conf /usr/share/xbps.d/*.conf 2>/dev/null || true
+            xbps-install -Syu -y xbps
+            xbps-install -Syu -y
+            printf "repository=https://kliar-creator.github.io/NotepadFromKliar/xbps\n" > /etc/xbps.d/notepad-from-kliar.conf
+            printf "y\ny\n" | xbps-install -Sy -y notepad-from-kliar
+            notepad-from-kliar --version
+            xbps-query -p pkgver notepad-from-kliar
+            xbps-remove -y notepad-from-kliar
+          '

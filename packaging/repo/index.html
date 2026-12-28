@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Notepad from Kliar — репозитории пакетов</title>
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      max-width: 880px;
+      margin: 2rem auto;
+      padding: 0 1rem;
+      font-family: system-ui, sans-serif;
+      line-height: 1.55;
+    }
+    code, pre { font-family: ui-monospace, monospace; }
+    pre {
+      padding: 0.85rem 1rem;
+      overflow-x: auto;
+      border: 1px solid #8884;
+      border-radius: 6px;
+    }
+    h2 { margin-top: 1.8rem; }
+    a { color: #3b82f6; }
+  </style>
+</head>
+<body>
+  <h1>Notepad from Kliar</h1>
+  <p>
+    Репозитории пакетов приложения для APT (Debian/Ubuntu), pacman (Arch Linux)
+    и XBPS (Void Linux). Пакеты подписаны ключом
+    <a href="key.gpg">key.gpg</a>
+    (<code>D42F337FBB2EE541DC24D83CA6814869557DE153</code>).
+  </p>
+
+  <h2>Debian / Ubuntu (APT)</h2>
+  <pre>sudo install -d /etc/apt/keyrings
+curl -fsSL https://kliar-creator.github.io/NotepadFromKliar/key.gpg | sudo tee /etc/apt/keyrings/notepad-from-kliar.gpg &gt;/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/notepad-from-kliar.gpg] https://kliar-creator.github.io/NotepadFromKliar/apt stable main" | sudo tee /etc/apt/sources.list.d/notepad-from-kliar.list
+sudo apt update
+sudo apt install notepad-from-kliar</pre>
+
+  <h2>Arch Linux (pacman)</h2>
+  <pre>curl -fsSL https://kliar-creator.github.io/NotepadFromKliar/key.gpg -o /tmp/notepad-from-kliar.gpg
+sudo pacman-key --add /tmp/notepad-from-kliar.gpg
+sudo pacman-key --lsign-key D42F337FBB2EE541DC24D83CA6814869557DE153
+sudo tee -a /etc/pacman.conf &gt;/dev/null &lt;&lt;'EOF'
+
+[notepad-from-kliar]
+SigLevel = Required DatabaseOptional
+Server = https://kliar-creator.github.io/NotepadFromKliar/arch/$arch
+EOF
+sudo pacman -Sy notepad-from-kliar</pre>
+
+  <h2>Void Linux (XBPS)</h2>
+  <pre>sudo tee /etc/xbps.d/notepad-from-kliar.conf &gt;/dev/null &lt;&lt;'EOF'
+repository=https://kliar-creator.github.io/NotepadFromKliar/xbps
+EOF
+sudo xbps-install -Sy notepad-from-kliar</pre>
+  <p>При первом обращении XBPS попросит импортировать RSA-ключ репозитория — ответьте <code>Y</code>.</p>
+
+  <p>
+    Исходный код и инструкции:
+    <a href="https://github.com/Kliar-creator/NotepadFromKliar">github.com/Kliar-creator/NotepadFromKliar</a>.
+  </p>
+</body>
+</html>

@@ -1,0 +1,204 @@
+name: Repositories
+
+on:
+  workflow_run:
+    workflows: ["Release"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Тег релиза (например, v1.1.0)"
+        required: true
+        default: "v1.1.0"
+
+permissions:
+  contents: write
+
+jobs:
+  prepare:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-24.04
+    outputs:
+      tag: ${{ steps.meta.outputs.tag }}
+      version: ${{ steps.meta.outputs.version }}
+    steps:
+      - name: Resolve release tag
+        id: meta
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${{ inputs.tag }}"
+          else
+            TAG="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
+          fi
+          case "$TAG" in
+            v*) ;;
+            *)
+              echo "Ошибка: тег должен начинаться с v: $TAG" >&2
+              exit 1
+              ;;
+          esac
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  repo-apt:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download .deb from release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          gh release download "${{ needs.prepare.outputs.tag }}" \
+            --repo "$GITHUB_REPOSITORY" --pattern '*.deb' --dir artifacts
+
+      - name: Install APT repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y dpkg-dev apt-utils gnupg
+
+      - name: Build signed APT repository
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.REPO_GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          printf '%s\n' "$GPG_PRIVATE_KEY" | gpg --batch --import
+          ./packaging/repo/build-apt.sh artifacts repo-publish/apt
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: repo-apt
+          path: repo-publish/apt
+          if-no-files-found: error
+
+  repo-arch:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download Arch package from release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          gh release download "${{ needs.prepare.outputs.tag }}" \
+            --repo "$GITHUB_REPOSITORY" --pattern '*.pkg.tar.zst' --dir artifacts
+
+      - name: Build signed pacman repository
+        env:
+          GPG_PRIVATE_KEY: ${{ secrets.REPO_GPG_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          KEY_FILE="$RUNNER_TEMP/repo-gpg.asc"
+          (umask 077; printf '%s\n' "$GPG_PRIVATE_KEY" > "$KEY_FILE")
+          docker run --rm \
+            -v "$PWD:/src" \
+            -v "$KEY_FILE:/keys/repo-gpg.asc:ro" \
+            -w /src \
+            archlinux:base bash -euc '
+              pacman -Syu --noconfirm --needed gnupg
+              gpg --batch --import /keys/repo-gpg.asc
+              ./packaging/repo/build-arch.sh artifacts repo-publish/arch x86_64
+              chown -R "$(stat -c %u:%g /src)" /src/repo-publish
+            '
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: repo-arch
+          path: repo-publish/arch
+          if-no-files-found: error
+
+  repo-void:
+    needs: prepare
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Download Void package from release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          gh release download "${{ needs.prepare.outputs.tag }}" \
+            --repo "$GITHUB_REPOSITORY" --pattern '*.xbps' --dir artifacts
+
+      - name: Build signed XBPS repository
+        env:
+          XBPS_PRIVATE_KEY_B64: ${{ secrets.XBPS_PRIVATE_KEY_B64 }}
+        run: |
+          set -euo pipefail
+          KEY_FILE="$RUNNER_TEMP/xbps.pem"
+          (umask 077; printf '%s' "$XBPS_PRIVATE_KEY_B64" | base64 -d > "$KEY_FILE")
+          docker run --rm \
+            -v "$PWD:/src" \
+            -v "$KEY_FILE:/keys/xbps.pem:ro" \
+            -w /src \
+            voidlinux/voidlinux sh -euc '
+              sh ./packaging/repo/build-xbps.sh artifacts repo-publish/xbps /keys/xbps.pem
+              chown -R "$(stat -c %u:%g /src)" /src/repo-publish
+            '
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: repo-void
+          path: repo-publish/xbps
+          if-no-files-found: error
+
+  publish:
+    needs: [prepare, repo-apt, repo-arch, repo-void]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: repo-apt
+          path: repo-publish/apt
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: repo-arch
+          path: repo-publish/arch
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: repo-void
+          path: repo-publish/xbps
+
+      - name: Add signing key and landing page
+        run: |
+          set -euo pipefail
+          cp packaging/repo/key.gpg repo-publish/key.gpg
+          cp packaging/repo/index.html repo-publish/index.html
+          touch repo-publish/.nojekyll
+          test -f repo-publish/apt/dists/stable/InRelease
+          test -f repo-publish/apt/dists/stable/Release.gpg
+          test -f repo-publish/arch/x86_64/notepad-from-kliar.db
+          test -f repo-publish/arch/x86_64/notepad-from-kliar.db.sig
+          test -f repo-publish/xbps/x86_64-repodata
+
+      - name: Publish to gh-pages
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          cd repo-publish
+          git init -b gh-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -m "Publish package repositories for ${{ needs.prepare.outputs.tag }}"
+          git push --force \
+            "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" \
+            HEAD:gh-pages

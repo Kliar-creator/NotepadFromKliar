@@ -7,9 +7,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Тег релиза (например, v1.1.0)"
-        required: true
-        default: "v1.1.0"
+        description: "Тег релиза (пусто — последний опубликованный релиз)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
@@ -28,7 +28,7 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ -n "${{ inputs.tag }}" ]; then
             TAG="${{ inputs.tag }}"
           else
             TAG="$(gh api "repos/${GITHUB_REPOSITORY}/releases/latest" --jq .tag_name)"
@@ -145,7 +145,12 @@ jobs:
             -v "$KEY_FILE:/keys/xbps.pem:ro" \
             -w /src \
             voidlinux/voidlinux sh -euc '
+              sed -i "s|alpha\.de\.repo\.voidlinux\.org|repo-default.voidlinux.org|g" /etc/xbps.d/*.conf /usr/share/xbps.d/*.conf 2>/dev/null || true
+              xbps-install -Syu -y xbps
+              xbps-install -Syu -y
+              xbps-rindex --version
               sh ./packaging/repo/build-xbps.sh artifacts repo-publish/xbps /keys/xbps.pem
+              test -f repo-publish/xbps/notepad-from-kliar-*.xbps.sig2
               chown -R "$(stat -c %u:%g /src)" /src/repo-publish
             '
 
@@ -187,6 +192,7 @@ jobs:
           test -f repo-publish/arch/x86_64/notepad-from-kliar.db
           test -f repo-publish/arch/x86_64/notepad-from-kliar.db.sig
           test -f repo-publish/xbps/x86_64-repodata
+          test -f repo-publish/xbps/notepad-from-kliar-*.xbps.sig2
 
       - name: Publish to gh-pages
         env:

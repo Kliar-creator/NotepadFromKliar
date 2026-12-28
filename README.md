@@ -38,17 +38,19 @@
 
 ## Установка
 
+Пакеты для APT, pacman и XBPS публикуются в собственных подписанных
+репозиториях: <https://kliar-creator.github.io/NotepadFromKliar/>.
+Публичный ключ подписи — [key.gpg](https://kliar-creator.github.io/NotepadFromKliar/key.gpg),
+отпечаток `D42F337FBB2EE541DC24D83CA6814869557DE153`.
+
 ### APT (Debian, Ubuntu и производные)
 
-Готовый `.deb`-пакет прикрепляется к каждому
-[релизу на GitHub](https://github.com/Kliar-creator/NotepadFromKliar/releases/latest).
-Скачать и установить пакет можно командами:
-
 ```bash
-TAG=v1.1.0
-VERSION=${TAG#v}
-curl -fLO "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar_${VERSION}_amd64.deb"
-sudo apt install "./notepad-from-kliar_${VERSION}_amd64.deb"
+sudo install -d /etc/apt/keyrings
+curl -fsSL https://kliar-creator.github.io/NotepadFromKliar/key.gpg | sudo tee /etc/apt/keyrings/notepad-from-kliar.gpg >/dev/null
+echo "deb [signed-by=/etc/apt/keyrings/notepad-from-kliar.gpg] https://kliar-creator.github.io/NotepadFromKliar/apt stable main" | sudo tee /etc/apt/sources.list.d/notepad-from-kliar.list >/dev/null
+sudo apt update
+sudo apt install notepad-from-kliar
 ```
 
 APT сам установит зависимость `libgtk-4-1` (нужна версия 4.10 или новее —
@@ -57,6 +59,10 @@ APT сам установит зависимость `libgtk-4-1` (нужна в
 ```bash
 sudo apt remove notepad-from-kliar
 ```
+
+Если не хочется подключать репозиторий, `.deb`-пакет можно скачать со
+[страницы релизов](https://github.com/Kliar-creator/NotepadFromKliar/releases/latest)
+и установить командой `sudo apt install ./notepad-from-kliar_*.deb`.
 
 Собрать пакет самостоятельно:
 
@@ -70,17 +76,28 @@ sudo apt install ./dist/notepad-from-kliar_*.deb
 
 ### pacman (Arch Linux)
 
-Готовый пакет `.pkg.tar.zst` также прикрепляется к релизу на GitHub.
-Скачать и установить его можно командами:
-
 ```bash
-TAG=v1.1.0
-VERSION=${TAG#v}
-curl -fLO "https://github.com/Kliar-creator/NotepadFromKliar/releases/download/${TAG}/notepad-from-kliar-${VERSION}-1-x86_64.pkg.tar.zst"
-sudo pacman -U "./notepad-from-kliar-${VERSION}-1-x86_64.pkg.tar.zst"
+curl -fsSL https://kliar-creator.github.io/NotepadFromKliar/key.gpg -o /tmp/notepad-from-kliar.gpg
+sudo pacman-key --add /tmp/notepad-from-kliar.gpg
+sudo pacman-key --lsign-key D42F337FBB2EE541DC24D83CA6814869557DE153
+sudo tee -a /etc/pacman.conf >/dev/null <<'EOF'
+
+[notepad-from-kliar]
+SigLevel = Required DatabaseOptional
+Server = https://kliar-creator.github.io/NotepadFromKliar/arch/$arch
+EOF
+sudo pacman -Syu notepad-from-kliar
 ```
 
-Или установите из `PKGBUILD` (потребуется `base-devel` и `git`):
+Удаление:
+
+```bash
+sudo pacman -Rns notepad-from-kliar
+```
+
+Если не хочется подключать репозиторий, `.pkg.tar.zst` можно скачать со
+страницы релизов и установить через `sudo pacman -U ./notepad-from-kliar-*.pkg.tar.zst`.
+Альтернатива — собрать пакет из `PKGBUILD` (потребуется `base-devel` и `git`):
 
 ```bash
 git clone https://github.com/Kliar-creator/NotepadFromKliar.git
@@ -88,11 +105,7 @@ cd NotepadFromKliar/packaging/arch
 makepkg -si
 ```
 
-`makepkg -si` установит зависимости и сам пакет через `pacman`. Удаление:
-
-```bash
-sudo pacman -Rns notepad-from-kliar
-```
+`makepkg -si` установит зависимости и сам пакет через `pacman`.
 
 ### Gentoo (Portage)
 
@@ -166,8 +179,24 @@ cd NotepadFromKliar
 
 ### XBPS (Void Linux)
 
-Готовый пакет `.xbps` прикрепляется к каждому релизу на GitHub.
-Скачать и установить пакет через локальный репозиторий можно командами:
+```bash
+sudo tee /etc/xbps.d/notepad-from-kliar.conf >/dev/null <<'EOF'
+repository=https://kliar-creator.github.io/NotepadFromKliar/xbps
+EOF
+sudo xbps-install -Sy notepad-from-kliar
+```
+
+При первом обращении XBPS попросит импортировать RSA-ключ репозитория —
+подтвердите импорт, ответив `Y`. `xbps-install` сам установит зависимости
+`gtk4` (нужна версия 4.10 или новее), `hicolor-icon-theme` и
+`desktop-file-utils`. Удаление:
+
+```bash
+sudo xbps-remove notepad-from-kliar
+```
+
+Если не хочется подключать репозиторий, `.xbps`-пакет можно скачать со
+страницы релизов и установить через локальный репозиторий:
 
 ```bash
 TAG=v1.1.0
@@ -180,14 +209,7 @@ xbps-rindex -a "$HOME/xbps-local/notepad-from-kliar-${VERSION}_1.${ARCH}.xbps"
 sudo xbps-install -R "$HOME/xbps-local" notepad-from-kliar
 ```
 
-`xbps-install` сам установит зависимости `gtk4` (нужна версия 4.10 или
-новее), `hicolor-icon-theme` и `desktop-file-utils`. Удаление:
-
-```bash
-sudo xbps-remove notepad-from-kliar
-```
-
-Или соберите и установите через шаблон `xbps-src`:
+Собрать пакет через шаблон `xbps-src`:
 
 ```bash
 git clone https://github.com/Kliar-creator/NotepadFromKliar.git
@@ -210,8 +232,8 @@ sudo xbps-install -S rust cargo gtk4-devel pkg-config desktop-file-utils
 ./packaging/build-xbps.sh
 ```
 
-Скрипт соберёт `.xbps` в каталоге `dist/`; установите его через локальный
-репозиторий:
+Скрипт соберёт `.xbps` в каталоге `dist/`; установить его можно через
+локальный репозиторий:
 
 ```bash
 mkdir -p "$HOME/xbps-local"
@@ -378,7 +400,8 @@ packaging/
   arch/PKGBUILD — пакет для Arch Linux (pacman/makepkg)
   gentoo/notepad-from-kliar-1.1.0.ebuild — ebuild для Gentoo (Portage)
   void/template — шаблон для xbps-src (Void Linux)
-.github/workflows/ — CI и автоматическая публикация релизов
+  repo/        — сборка подписанных репозиториев APT, pacman и XBPS
+.github/workflows/ — CI, публикация релизов и обновление репозиториев
 install.sh     — установка для текущего пользователя
 uninstall.sh   — удаление пользовательской установки
 CHANGELOG.md   — история изменений

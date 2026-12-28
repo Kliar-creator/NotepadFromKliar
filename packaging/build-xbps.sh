@@ -109,7 +109,7 @@ DESC="Simple text editor in the spirit of Windows Notepad (GTK 4)"
 LONG_DESC="Notepad from Kliar is a lightweight GTK 4 text editor with a Russian
 interface, search and replace, encoding and newline selection, and
 desktop integration (file associations and a KDE Dolphin service menu)."
-DEPS="gtk4>=4.10 hicolor-icon-theme desktop-file-utils"
+DEPS="gtk4>=4.10 hicolor-icon-theme>=0 desktop-file-utils>=0"
 OUTPUT="$ROOT_DIR/dist/${BIN_NAME}-${VERSION}_${PKG_REVISION}.${ARCH}.xbps"
 rm -f "$OUTPUT"
 

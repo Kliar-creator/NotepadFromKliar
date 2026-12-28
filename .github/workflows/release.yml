@@ -84,6 +84,7 @@ jobs:
         run: |
           set -euo pipefail
           docker run --rm -v "$PWD:/src" -w /src voidlinux/voidlinux sh -euc '
+            sed -i "s|alpha\.de\.repo\.voidlinux\.org|repo-default.voidlinux.org|g" /etc/xbps.d/*.conf /usr/share/xbps.d/*.conf 2>/dev/null || true
             xbps-install -Syu xbps
             xbps-install -Syu
             xbps-install -y base-devel bash rust cargo pkg-config gtk4-devel desktop-file-utils

@@ -40,8 +40,10 @@
 
 Пакеты для APT, pacman и XBPS публикуются в собственных подписанных
 репозиториях: <https://kliar-creator.github.io/NotepadFromKliar/>.
-Публичный ключ подписи — [key.gpg](https://kliar-creator.github.io/NotepadFromKliar/key.gpg),
-отпечаток `D42F337FBB2EE541DC24D83CA6814869557DE153`.
+Репозитории APT и pacman подписаны общим GPG-ключом
+[key.gpg](https://kliar-creator.github.io/NotepadFromKliar/key.gpg)
+с отпечатком `D42F337FBB2EE541DC24D83CA6814869557DE153`; репозиторий XBPS
+подписан RSA-ключом, который `xbps-install` импортирует при первом обращении.
 
 ### APT (Debian, Ubuntu и производные)
 

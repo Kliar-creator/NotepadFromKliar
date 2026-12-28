@@ -14,6 +14,7 @@ use crate::document::{self, LoadError, NewlineStyle, TextEncoding};
 use crate::input::{PlainEntry, PrimarySelectionGuard};
 use crate::menu;
 use crate::style::{self, DEFAULT_ZOOM, MAX_ZOOM, MIN_ZOOM, ZOOM_STEP};
+use crate::syntax::{self, Language};
 use crate::{APP_ICON, APP_NAME, APP_VERSION};
 
 type SavedCallback = Box<dyn FnOnce(&Rc<WindowState>, bool)>;
@@ -46,16 +47,39 @@ const TEXT_PATTERNS: &[&str] = &[
     "*.htm",
     "*.css",
     "*.js",
+    "*.mjs",
+    "*.cjs",
+    "*.jsx",
     "*.ts",
+    "*.tsx",
     "*.rs",
     "*.c",
     "*.h",
     "*.cpp",
+    "*.cxx",
+    "*.cc",
     "*.hpp",
+    "*.hxx",
     "*.py",
     "*.java",
+    "*.go",
+    "*.php",
     "*.sh",
+    "*.bash",
+    "*.zsh",
+    "*.ps1",
+    "*.bat",
+    "*.cmd",
     "*.sql",
+    "*.jsonc",
+    "*.scss",
+    "*.sass",
+    "*.less",
+    "*.svg",
+    "*.properties",
+    "*.desktop",
+    "*.service",
+    "*.mk",
 ];
 
 struct DocumentMeta {
@@ -64,6 +88,22 @@ struct DocumentMeta {
     newline: NewlineStyle,
     saved_encoding: TextEncoding,
     saved_newline: NewlineStyle,
+}
+
+struct SyntaxState {
+    language: Cell<Option<Language>>,
+    enabled: Cell<bool>,
+    scheduled: Cell<bool>,
+}
+
+impl SyntaxState {
+    fn new() -> Self {
+        Self {
+            language: Cell::new(None),
+            enabled: Cell::new(true),
+            scheduled: Cell::new(false),
+        }
+    }
 }
 
 pub struct WindowState {
@@ -82,6 +122,7 @@ pub struct WindowState {
     status_wrap: gtk::Box,
     status_position: gtk::Label,
     status_chars: gtk::Label,
+    status_language: gtk::Label,
     status_zoom: gtk::Label,
     status_newline: gtk::Label,
     status_encoding: gtk::Label,
@@ -99,6 +140,7 @@ pub struct WindowState {
     replace_all_button: gtk::Button,
 
     doc: RefCell<DocumentMeta>,
+    syntax: SyntaxState,
     zoom: Cell<i32>,
     dialog_open: Cell<bool>,
     allow_close: Cell<bool>,
@@ -280,6 +322,12 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
     status_chars.add_css_class("nfk-status-muted");
     status_chars.set_xalign(0.0);
 
+    let status_language = gtk::Label::new(None);
+    status_language.add_css_class("nfk-status-muted");
+    status_language.set_xalign(0.0);
+    status_language.set_tooltip_text(Some("Язык подсветки синтаксиса"));
+    status_language.set_visible(false);
+
     let status_spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     status_spacer.set_hexpand(true);
 
@@ -298,6 +346,7 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
     status_bar.add_css_class("nfk-status");
     status_bar.append(&status_position);
     status_bar.append(&status_chars);
+    status_bar.append(&status_language);
     status_bar.append(&status_spacer);
     status_bar.append(&status_zoom);
     status_bar.append(&status_newline);
@@ -327,6 +376,7 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
         status_wrap,
         status_position,
         status_chars,
+        status_language,
         status_zoom,
         status_newline,
         status_encoding,
@@ -348,6 +398,7 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
             saved_encoding: TextEncoding::Utf8,
             saved_newline: NewlineStyle::Lf,
         }),
+        syntax: SyntaxState::new(),
         zoom: Cell::new(DEFAULT_ZOOM),
         dialog_open: Cell::new(false),
         allow_close: Cell::new(false),
@@ -586,6 +637,32 @@ fn install_actions(state: &Rc<WindowState>, window: &gtk::ApplicationWindow) {
     }
     window.add_action(&wrap_action);
 
+    // --- Подсветка синтаксиса ------------------------------------------
+    let syntax_action =
+        gio::SimpleAction::new_stateful("syntax-highlighting", None, &true.to_variant());
+    {
+        let weak = Rc::downgrade(state);
+        syntax_action.connect_change_state(move |action, value| {
+            let Some(st) = weak.upgrade() else {
+                return;
+            };
+            let enabled = value
+                .and_then(|variant| variant.get::<bool>())
+                .unwrap_or(true);
+            action.set_state(&enabled.to_variant());
+            if st.syntax.enabled.replace(enabled) == enabled {
+                return;
+            }
+            if enabled {
+                st.schedule_highlight();
+            } else {
+                syntax::clear(&st.buffer);
+            }
+            st.update_language_status();
+        });
+    }
+    window.add_action(&syntax_action);
+
     // --- Строка состояния ----------------------------------------------
     let status_action = gio::SimpleAction::new_stateful("show-status", None, &true.to_variant());
     {
@@ -659,6 +736,7 @@ fn connect_signals(state: &Rc<WindowState>, window: &gtk::ApplicationWindow) {
                 st.find_anchor.set(None);
                 st.update_status();
                 st.refresh_find_after_change();
+                st.schedule_highlight();
             }
         });
     }
@@ -991,6 +1069,60 @@ impl WindowState {
         };
         self.set_action_state("encoding", &encoding.id().to_variant());
         self.set_action_state("line-ending", &newline.id().to_variant());
+    }
+
+    fn update_language_status(&self) {
+        if self.syntax.enabled.get() {
+            if let Some(language) = self.syntax.language.get() {
+                self.status_language.set_label(language.label());
+                self.status_language
+                    .set_tooltip_text(Some(&format!("Язык подсветки: {}", language.label())));
+                self.status_language.set_visible(true);
+                return;
+            }
+        }
+        self.status_language.set_visible(false);
+    }
+
+    fn schedule_highlight(self: &Rc<Self>) {
+        if !self.syntax.enabled.get() || self.syntax.language.get().is_none() {
+            return;
+        }
+        if self.syntax.scheduled.replace(true) {
+            return;
+        }
+        let weak = Rc::downgrade(self);
+        glib::timeout_add_local_once(std::time::Duration::from_millis(120), move || {
+            let Some(state) = weak.upgrade() else {
+                return;
+            };
+            state.syntax.scheduled.set(false);
+            state.apply_highlight();
+        });
+    }
+
+    fn apply_highlight(&self) {
+        let Some(language) = self.syntax.language.get() else {
+            syntax::clear(&self.buffer);
+            return;
+        };
+        if !self.syntax.enabled.get() {
+            syntax::clear(&self.buffer);
+            return;
+        }
+        let dark = syntax::is_dark_theme(&self.text_view);
+        syntax::highlight(&self.buffer, language, dark);
+    }
+
+    fn set_language_for_path(self: &Rc<Self>, path: &Path) {
+        let language = Language::from_path(path);
+        self.syntax.language.set(language);
+        self.update_language_status();
+        if language.is_some() && self.syntax.enabled.get() {
+            self.schedule_highlight();
+        } else {
+            syntax::clear(&self.buffer);
+        }
     }
 
     fn set_zoom(&self, zoom: i32) {
@@ -1339,7 +1471,7 @@ impl WindowState {
         self.focus_editor();
     }
 
-    fn start_new_at_path(&self, path: PathBuf) {
+    fn start_new_at_path(self: &Rc<Self>, path: PathBuf) {
         self.buffer.begin_irreversible_action();
         self.buffer.set_text("");
         let start = self.buffer.start_iter();
@@ -1349,7 +1481,7 @@ impl WindowState {
 
         {
             let mut doc = self.doc.borrow_mut();
-            doc.path = Some(path);
+            doc.path = Some(path.clone());
             doc.encoding = TextEncoding::Utf8;
             doc.newline = NewlineStyle::Lf;
             doc.saved_encoding = TextEncoding::Utf8;
@@ -1358,11 +1490,12 @@ impl WindowState {
 
         self.hide_find();
         self.sync_document_actions();
+        self.set_language_for_path(&path);
         self.update_title();
         self.update_status();
     }
 
-    fn load_path(&self, path: &Path) -> Result<(), LoadError> {
+    fn load_path(self: &Rc<Self>, path: &Path) -> Result<(), LoadError> {
         let loaded = document::load_file(path)?;
 
         self.buffer.begin_irreversible_action();
@@ -1383,13 +1516,14 @@ impl WindowState {
 
         self.hide_find();
         self.sync_document_actions();
+        self.set_language_for_path(path);
         self.update_title();
         self.update_status();
         self.scroll_cursor_visible();
         Ok(())
     }
 
-    fn save_to_path(&self, path: &Path) -> Result<(), String> {
+    fn save_to_path(self: &Rc<Self>, path: &Path) -> Result<(), String> {
         let (text, encoding, newline) = {
             let start = self.buffer.start_iter();
             let end = self.buffer.end_iter();
@@ -1407,6 +1541,7 @@ impl WindowState {
             doc.saved_newline = newline;
         }
         self.buffer.set_modified(false);
+        self.set_language_for_path(path);
         self.update_title();
         self.update_status();
         Ok(())

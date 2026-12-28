@@ -4,6 +4,16 @@
 Формат основан на [Keep a Changelog](https://keepachangelog.com/ru/1.1.0/),
 версии следуют [семантическому версионированию](https://semver.org/lang/ru/).
 
+## [Unreleased]
+
+### Добавлено
+
+- Подсветка синтаксиса для кода и конфигурационных файлов (Rust, C/C++, Python,
+  JavaScript/TypeScript, Go, Java, PHP, HTML/XML, CSS, SQL, Shell, Batch,
+  PowerShell, TeX, Markdown, reStructuredText, JSON, TOML, YAML, INI/conf,
+  Makefile). Язык определяется по имени и расширению файла, отображается
+  в строке состояния; подсветка отключается в меню «Вид → Подсветка синтаксиса».
+
 ## [1.0.0] — 2026-12-26
 
 ### Добавлено

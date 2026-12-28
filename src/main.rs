@@ -4,6 +4,7 @@ mod document;
 mod input;
 mod menu;
 mod style;
+mod syntax;
 mod window;
 
 use std::ffi::OsString;

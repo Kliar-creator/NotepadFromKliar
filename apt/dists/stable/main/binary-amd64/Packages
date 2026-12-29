@@ -1,0 +1,20 @@
+Package: notepad-from-kliar
+Version: 1.1.2
+Architecture: amd64
+Maintainer: Kliar-creator <284760659+Kliar-creator@users.noreply.github.com>
+Installed-Size: 1304
+Depends: libgtk-4-1 (>= 4.10)
+Recommends: xdg-utils, desktop-file-utils, kio
+Filename: pool/main/n/notepad-from-kliar/notepad-from-kliar_1.1.2_amd64.deb
+Size: 698336
+MD5sum: ad0d0989495c6e8e083870ad02a08c55
+SHA1: bead305d2c9fccfe0e094ccdbe2e26bbac170b13
+SHA256: 4030635ec0904e6dbbd916799130bc556355cec68fbd4d34f8fb86f4dfb1aefa
+Section: editors
+Priority: optional
+Homepage: https://github.com/Kliar-creator/NotepadFromKliar
+Description: simple text editor in the spirit of Windows Notepad
+ Notepad from Kliar is a lightweight GTK 4 text editor with a Russian
+ interface, search and replace, encoding and newline selection, and
+ desktop integration (file associations and a KDE Dolphin service menu).
+

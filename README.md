@@ -25,14 +25,16 @@
 - Вставка текущих даты и времени по `F5`.
 - Прокрутка текста колесом мыши и тачпадом; горизонтальная прокрутка — `Shift` + колесо.
 - Масштабирование текста (50–300 %), перенос по словам, полноэкранный режим, строка состояния.
+- Тонкая строка заголовка с логотипом слева и кнопками свернуть, развернуть и закрыть.
 - Проверка несохранённых изменений при закрытии окна.
 - Поддержка кодировок: UTF-8, UTF-8 с BOM, UTF-16 LE, UTF-16 BE, Windows-1251.
 - Поддержка концов строк: Unix (LF), Windows (CRLF), Mac (CR).
 - Подсветка синтаксиса кода и конфигурационных файлов: Rust, C/C++, Python,
   JavaScript/TypeScript, Go, Java, PHP, HTML/XML, CSS, SQL, Shell, Batch,
   PowerShell, TeX, Markdown, reStructuredText, JSON, TOML, YAML, INI/conf,
-  Makefile и другие. Язык определяется автоматически по имени и расширению
-  файла.
+  Makefile и другие. Язык определяется по имени и расширению файла, текущий
+  язык показывается в строке состояния; подсветку можно отключить в меню
+  «Вид → Подсветка синтаксиса».
 - Защита от случайного открытия двоичных файлов и файлов больше 64 МБ.
 
 ## Установка
@@ -111,13 +113,13 @@ makepkg -si
 ### Gentoo (Portage)
 
 В репозитории есть готовый ebuild:
-`packaging/gentoo/notepad-from-kliar-1.1.1.ebuild`. Его можно установить
+`packaging/gentoo/notepad-from-kliar-1.1.2.ebuild`. Его можно установить
 через локальный overlay.
 
 1. Создайте overlay и скачайте в него ebuild:
 
 ```bash
-TAG=v1.1.1
+TAG=v1.1.2
 VERSION=${TAG#v}
 sudo mkdir -p /var/db/repos/local/{app-editors/notepad-from-kliar,profiles,metadata}
 sudo curl -fL -o \
@@ -151,7 +153,7 @@ echo "app-editors/notepad-from-kliar ~${ARCH}" | \
    и установите:
 
 ```bash
-TAG=v1.1.1
+TAG=v1.1.2
 VERSION=${TAG#v}
 sudo sh -c "cd /var/db/repos/local/app-editors/notepad-from-kliar && \
     ebuild notepad-from-kliar-${VERSION}.ebuild manifest"
@@ -200,7 +202,7 @@ sudo xbps-remove notepad-from-kliar
 страницы релизов и установить через локальный репозиторий:
 
 ```bash
-TAG=v1.1.1
+TAG=v1.1.2
 VERSION=${TAG#v}
 ARCH=x86_64
 mkdir -p "$HOME/xbps-local"
@@ -346,7 +348,8 @@ kbuildsycoca6 --noincremental
 ## Подсветка синтаксиса
 
 Язык определяется автоматически по расширению или имени файла; для нового
-файла — по расширению, указанному при сохранении. Поддерживаются:
+файла — по расширению, указанному при сохранении. Текущий язык отображается
+в строке состояния. Поддерживаются:
 
 - код: Rust, C, C++, Python, JavaScript, TypeScript, Go, Java, PHP, SQL,
   Shell, Batch, PowerShell;
@@ -355,8 +358,9 @@ kbuildsycoca6 --noincremental
 - конфигурации: JSON, TOML, YAML, INI/CFG/CONF/desktop/properties, Makefile.
 
 Подсветка обновляется по мере ввода и не попадает в историю отмены.
-Файлы размером больше 2 МБ не подсвечиваются, чтобы редактор оставался
-отзывчивым. Цвета подбираются под светлую или тёмную тему.
+Отключить её можно в меню **Вид → Подсветка синтаксиса**. Файлы размером
+больше 2 МБ не подсвечиваются, чтобы редактор оставался отзывчивым.
+Цвета подбираются под светлую или тёмную тему.
 
 ## Сборка из исходников
 
@@ -397,7 +401,7 @@ packaging/
   build-deb.sh — сборка .deb для APT
   build-xbps.sh — сборка .xbps для Void Linux (XBPS)
   arch/PKGBUILD — пакет для Arch Linux (pacman/makepkg)
-  gentoo/notepad-from-kliar-1.1.1.ebuild — ebuild для Gentoo (Portage)
+  gentoo/notepad-from-kliar-1.1.2.ebuild — ebuild для Gentoo (Portage)
   void/template — шаблон для xbps-src (Void Linux)
   repo/        — сборка подписанных репозиториев APT, pacman и XBPS
 .github/workflows/ — CI, публикация релизов и обновление репозиториев

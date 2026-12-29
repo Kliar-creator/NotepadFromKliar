@@ -27,8 +27,54 @@ pub fn stylesheet() -> String {
     let mut css = String::from(
         r#"
 /* Заголовок окна */
+headerbar.nfk-header {
+    min-height: 30px;
+    padding: 0 4px 0 8px;
+    border-bottom: 1px solid alpha(currentColor, 0.10);
+}
+
+.nfk-logo {
+    margin-right: 4px;
+}
+
 .nfk-title {
     font-weight: 700;
+    font-size: 0.92em;
+}
+
+.nfk-window-controls {
+    margin-left: 4px;
+}
+
+.nfk-window-control {
+    min-height: 24px;
+    min-width: 24px;
+    padding: 0 7px;
+    margin: 0 1px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    box-shadow: none;
+    font-weight: 700;
+    font-size: 0.95em;
+}
+
+.nfk-window-control:hover {
+    background-color: alpha(currentColor, 0.12);
+}
+
+.nfk-window-control:active {
+    background-color: alpha(currentColor, 0.22);
+}
+
+.nfk-window-close:hover {
+    background-color: #d13b3b;
+    color: #ffffff;
+}
+
+.nfk-window-close:active {
+    background-color: #ad2a2a;
+    color: #ffffff;
 }
 
 /* Строка меню */

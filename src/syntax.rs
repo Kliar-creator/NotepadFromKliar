@@ -145,6 +145,36 @@ impl Language {
         };
         Some(language)
     }
+
+    /// Короткое название для строки состояния.
+    pub fn label(self) -> &'static str {
+        match self {
+            Language::Rust => "Rust",
+            Language::C => "C",
+            Language::Cpp => "C++",
+            Language::Python => "Python",
+            Language::JavaScript => "JavaScript",
+            Language::TypeScript => "TypeScript",
+            Language::Json => "JSON",
+            Language::Toml => "TOML",
+            Language::Yaml => "YAML",
+            Language::Ini => "INI",
+            Language::Shell => "Shell",
+            Language::Html => "HTML",
+            Language::Xml => "XML",
+            Language::Css => "CSS",
+            Language::Sql => "SQL",
+            Language::Java => "Java",
+            Language::Markdown => "Markdown",
+            Language::Go => "Go",
+            Language::Php => "PHP",
+            Language::Batch => "Batch",
+            Language::PowerShell => "PowerShell",
+            Language::Tex => "TeX",
+            Language::Rst => "reStructuredText",
+            Language::Makefile => "Makefile",
+        }
+    }
 }
 
 /// Токен в координатах `GtkTextBuffer` (смещения в символах, не в байтах).

@@ -92,6 +92,7 @@ struct DocumentMeta {
 
 struct SyntaxState {
     language: Cell<Option<Language>>,
+    enabled: Cell<bool>,
     scheduled: Cell<bool>,
 }
 
@@ -99,6 +100,7 @@ impl SyntaxState {
     fn new() -> Self {
         Self {
             language: Cell::new(None),
+            enabled: Cell::new(true),
             scheduled: Cell::new(false),
         }
     }
@@ -120,6 +122,7 @@ pub struct WindowState {
     status_wrap: gtk::Box,
     status_position: gtk::Label,
     status_chars: gtk::Label,
+    status_language: gtk::Label,
     status_zoom: gtk::Label,
     status_newline: gtk::Label,
     status_encoding: gtk::Label,
@@ -169,6 +172,16 @@ fn scroll_target_value(
     (current + delta * step).clamp(lower, max_value)
 }
 
+/// Кнопка управления окном в собственной строке заголовка.
+fn window_control_button(label: &str, tooltip: &str) -> gtk::Button {
+    let button = gtk::Button::with_label(label);
+    button.add_css_class("nfk-window-control");
+    button.set_tooltip_text(Some(tooltip));
+    button.set_focus_on_click(false);
+    button.set_valign(gtk::Align::Center);
+    button
+}
+
 /// Создаёт окно блокнота. Если передан `initial`, открывает этот файл
 /// (или готовит новый документ с таким путём, если файла ещё нет).
 pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowState> {
@@ -186,6 +199,14 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
     // --- Заголовок окна -------------------------------------------------
     let header = gtk::HeaderBar::new();
     header.add_css_class("nfk-header");
+    header.set_show_title_buttons(false);
+
+    let logo = gtk::Image::from_icon_name(APP_ICON);
+    logo.set_pixel_size(18);
+    logo.add_css_class("nfk-logo");
+    logo.set_tooltip_text(Some(APP_NAME));
+    logo.set_valign(gtk::Align::Center);
+    header.pack_start(&logo);
 
     let title_label = gtk::Label::new(Some(&initial_title));
     title_label.add_css_class("nfk-title");
@@ -193,6 +214,49 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
     title_label.set_single_line_mode(true);
     title_label.set_max_width_chars(72);
     header.set_title_widget(Some(&title_label));
+
+    let minimize_button = window_control_button("−", "Свернуть");
+    let maximize_button = window_control_button("+", "Развернуть на весь экран");
+    let close_button = window_control_button("×", "Закрыть");
+    close_button.add_css_class("nfk-window-close");
+
+    {
+        let win = window.clone();
+        minimize_button.connect_clicked(move |_| win.minimize());
+    }
+    {
+        let win = window.clone();
+        maximize_button.connect_clicked(move |_| {
+            if win.is_maximized() {
+                win.unmaximize();
+            } else {
+                win.maximize();
+            }
+        });
+    }
+    {
+        let win = window.clone();
+        close_button.connect_clicked(move |_| win.close());
+    }
+    {
+        let button = maximize_button.clone();
+        window.connect_maximized_notify(move |win| {
+            button.set_tooltip_text(Some(if win.is_maximized() {
+                "Восстановить"
+            } else {
+                "Развернуть на весь экран"
+            }));
+        });
+    }
+
+    let window_controls = gtk::Box::new(gtk::Orientation::Horizontal, 0);
+    window_controls.add_css_class("nfk-window-controls");
+    window_controls.set_valign(gtk::Align::Center);
+    window_controls.append(&minimize_button);
+    window_controls.append(&maximize_button);
+    window_controls.append(&close_button);
+    header.pack_end(&window_controls);
+
     window.set_titlebar(Some(&header));
 
     // --- Строка меню ----------------------------------------------------
@@ -319,6 +383,12 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
     status_chars.add_css_class("nfk-status-muted");
     status_chars.set_xalign(0.0);
 
+    let status_language = gtk::Label::new(None);
+    status_language.add_css_class("nfk-status-muted");
+    status_language.set_xalign(0.0);
+    status_language.set_tooltip_text(Some("Язык подсветки синтаксиса"));
+    status_language.set_visible(false);
+
     let status_spacer = gtk::Box::new(gtk::Orientation::Horizontal, 0);
     status_spacer.set_hexpand(true);
 
@@ -337,6 +407,7 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
     status_bar.add_css_class("nfk-status");
     status_bar.append(&status_position);
     status_bar.append(&status_chars);
+    status_bar.append(&status_language);
     status_bar.append(&status_spacer);
     status_bar.append(&status_zoom);
     status_bar.append(&status_newline);
@@ -366,6 +437,7 @@ pub fn create(app: &gtk::Application, initial: Option<gio::File>) -> Rc<WindowSt
         status_wrap,
         status_position,
         status_chars,
+        status_language,
         status_zoom,
         status_newline,
         status_encoding,
@@ -625,6 +697,32 @@ fn install_actions(state: &Rc<WindowState>, window: &gtk::ApplicationWindow) {
         });
     }
     window.add_action(&wrap_action);
+
+    // --- Подсветка синтаксиса ------------------------------------------
+    let syntax_action =
+        gio::SimpleAction::new_stateful("syntax-highlighting", None, &true.to_variant());
+    {
+        let weak = Rc::downgrade(state);
+        syntax_action.connect_change_state(move |action, value| {
+            let Some(st) = weak.upgrade() else {
+                return;
+            };
+            let enabled = value
+                .and_then(|variant| variant.get::<bool>())
+                .unwrap_or(true);
+            action.set_state(&enabled.to_variant());
+            if st.syntax.enabled.replace(enabled) == enabled {
+                return;
+            }
+            if enabled {
+                st.schedule_highlight();
+            } else {
+                syntax::clear(&st.buffer);
+            }
+            st.update_language_status();
+        });
+    }
+    window.add_action(&syntax_action);
 
     // --- Строка состояния ----------------------------------------------
     let status_action = gio::SimpleAction::new_stateful("show-status", None, &true.to_variant());
@@ -1034,8 +1132,21 @@ impl WindowState {
         self.set_action_state("line-ending", &newline.id().to_variant());
     }
 
+    fn update_language_status(&self) {
+        if self.syntax.enabled.get() {
+            if let Some(language) = self.syntax.language.get() {
+                self.status_language.set_label(language.label());
+                self.status_language
+                    .set_tooltip_text(Some(&format!("Язык подсветки: {}", language.label())));
+                self.status_language.set_visible(true);
+                return;
+            }
+        }
+        self.status_language.set_visible(false);
+    }
+
     fn schedule_highlight(self: &Rc<Self>) {
-        if self.syntax.language.get().is_none() {
+        if !self.syntax.enabled.get() || self.syntax.language.get().is_none() {
             return;
         }
         if self.syntax.scheduled.replace(true) {
@@ -1056,6 +1167,10 @@ impl WindowState {
             syntax::clear(&self.buffer);
             return;
         };
+        if !self.syntax.enabled.get() {
+            syntax::clear(&self.buffer);
+            return;
+        }
         let dark = syntax::is_dark_theme(&self.text_view);
         syntax::highlight(&self.buffer, language, dark);
     }
@@ -1063,7 +1178,8 @@ impl WindowState {
     fn set_language_for_path(self: &Rc<Self>, path: &Path) {
         let language = Language::from_path(path);
         self.syntax.language.set(language);
-        if language.is_some() {
+        self.update_language_status();
+        if language.is_some() && self.syntax.enabled.get() {
             self.schedule_highlight();
         } else {
             syntax::clear(&self.buffer);
